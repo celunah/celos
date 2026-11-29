@@ -1,0 +1,69 @@
+# Kernel and live boot
+linux-lts
+mkinitcpio-archiso
+systemd
+systemd-sysvcompat
+
+# Common hardware firmware (split packages; no linux-firmware metapackage)
+linux-firmware-amd
+linux-firmware-broadcom
+linux-firmware-intel
+linux-firmware-other
+linux-firmware-realtek
+linux-firmware-whence
+
+
+# Base system (explicit packages; no base metapackage)
+filesystem
+gcc-libs
+glibc
+licenses
+shadow
+
+# Shell and core userspace
+bash
+zsh
+coreutils
+file
+findutils
+gawk
+gettext
+grep
+procps-ng
+psmisc
+sed
+tar
+util-linux
+
+# Networking and hardware diagnostics
+iproute2
+iputils
+pciutils
+
+# Package management
+archlinux-keyring
+pacman
+
+# Server access
+openssh
+
+# Interactive utilities
+less
+nano
+starship
+
+# Compression tools
+bzip2
+gzip
+xz
+
+# Clone-style disk installer
+cryptsetup
+dosfstools
+e2fsprogs
+efibootmgr
+gptfdisk
+grub
+mkinitcpio
+rsync
+sudo

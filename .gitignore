@@ -1,0 +1,7 @@
+# Generated ISO images and Archiso build staging
+/out/
+/out-*/
+/work/
+/*.iso
+/.build-iso.lock
+/.archiso-*

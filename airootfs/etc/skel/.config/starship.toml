@@ -1,0 +1,35 @@
+add_newline = false
+format = """
+$directory • $username$cmd_duration • $time
+$character"""
+continuation_prompt = "[>](fg:#f0e68c) "
+
+[directory]
+format = "[$path]($style)"
+home_symbol = "~"
+truncation_length = 0
+truncate_to_repo = false
+style = "white"
+
+[username]
+format = "[$user]($style)"
+show_always = true
+style_user = "white"
+style_root = "white"
+
+[cmd_duration]
+min_time = 1000
+show_milliseconds = false
+format = " • [$duration]($style)"
+style = "white"
+
+[time]
+disabled = false
+time_format = "%H:%M"
+format = "[$time]($style)"
+style = "white"
+
+[character]
+format = "$symbol "
+success_symbol = "[>](fg:#cebaff)"
+error_symbol = "[>](fg:#f07178)"

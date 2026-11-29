@@ -1,0 +1,4 @@
+celOS Server
+
+Plan an installation with: celos-install plan
+Apply a reviewed plan with: celos-install install

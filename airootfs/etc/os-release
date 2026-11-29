@@ -1,0 +1,7 @@
+NAME="celOS Server"
+PRETTY_NAME="celOS Server"
+ID=celos
+ID_LIKE=arch
+BUILD_ID=rolling
+VARIANT="Live Server"
+VARIANT_ID=server

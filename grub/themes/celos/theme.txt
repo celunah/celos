@@ -1,0 +1,51 @@
+# celOS graphical GRUB theme
+# Rounded panels are composed into the supplied 640x480 background image.
+
+title-text: "GNU GRUB for celOS • version @GRUB_VERSION@"
+title-font: "Outfit Regular 16"
+title-color: "#cebaff"
+desktop-image: "grub_bg.png"
+desktop-color: "#1d1826"
+message-font: "Outfit Regular 16"
+message-color: "#cebaff"
+message-bg-color: "#1d1826"
+terminal-box: "frame_*.png"
+# Use GRUB's bundled default font for the command line and editor.
+terminal-font: "Unifont Regular 16"
+# Extend the graphical command line and editor to the full display size.
+terminal-border: "0"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+
++ boot_menu {
+    left = 16%
+    top = 22%
+    width = 68%
+    height = 55%
+    item_font = "Outfit Regular 16"
+    item_color = "#cebaff"
+    selected_item_font = "Outfit Regular 16"
+    selected_item_color = "#1d1826"
+    # Fixed-size end caps; only the center slice stretches horizontally.
+    selected_item_pixmap_style = "select_*.png"
+    item_height = 26
+    item_padding = 0
+    item_spacing = 8
+    item_icon_space = 0
+    icon_width = 0
+    icon_height = 0
+    scrollbar = false
+}
+
++ label {
+    text = "↑/↓ select entry • enter boot • e edit command • c command line"
+    font = "Outfit Regular 12"
+    color = "#cebaff"
+    align = "center"
+    left = 4%
+    top = 91%
+    width = 92%
+    height = 24
+}

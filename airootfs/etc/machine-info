@@ -1,0 +1,3 @@
+PRETTY_HOSTNAME="celOS Server"
+ICON_NAME=computer-server
+CHASSIS=server
