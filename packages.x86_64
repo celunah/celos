@@ -4,7 +4,7 @@ mkinitcpio-archiso
 systemd
 systemd-sysvcompat
 
-# Common hardware firmware (split packages; no linux-firmware metapackage)
+# Common hardware firmware
 linux-firmware-amd
 linux-firmware-broadcom
 linux-firmware-intel
@@ -13,7 +13,7 @@ linux-firmware-realtek
 linux-firmware-whence
 
 
-# Base system (explicit packages; no base metapackage)
+# Base system
 filesystem
 gcc-libs
 glibc

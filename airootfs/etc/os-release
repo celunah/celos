@@ -5,3 +5,4 @@ ID_LIKE=arch
 BUILD_ID=rolling
 VARIANT="Live Server"
 VARIANT_ID=server
+ANSI_COLOR="0;38;2;206;186;255"
