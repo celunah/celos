@@ -267,6 +267,9 @@ partition_path() {
 
 write_partition_table() {
     local disk=$1 firmware=$2
+    if ! blockdev --rereadpt "${disk}"; then
+        die "cannot safely partition ${disk}: the kernel reports that a partition or mapping is busy; no new partition table has been written. Check mounts, swap, and open LUKS/LVM/Btrfs devices, or reboot the live ISO."
+    fi
     if [[ "${firmware}" == uefi ]]; then
         sgdisk --zap-all "${disk}"
         sgdisk --clear \
@@ -281,7 +284,9 @@ write_partition_table() {
             --new=3:0:0 --typecode=3:8300 --change-name=3:CELOS-ROOT \
             "${disk}"
     fi
-    blockdev --rereadpt "${disk}"
+    if ! blockdev --rereadpt "${disk}"; then
+        die "the new partition table was written to ${disk}, but the kernel could not reload it. Stop here; reboot the live ISO and inspect the disk before retrying."
+    fi
     udevadm settle
 }
 
