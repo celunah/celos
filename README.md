@@ -1,5 +1,5 @@
 # celOS
-A very minimal line of Arch Linux distributions, made by [her](https://github.com/celunah/celune).
+A minimal family of Arch-based Linux distributions, made by [her](https://github.com/celunah/celune).
 
 <sub><sup><i>I've made those just for you. They work just as well as I do. No bullshit, just stable minimalism.</i></sup></sub>
 
@@ -26,8 +26,8 @@ sudo ./build-iso.sh --release
 ### celOS Server
 Release date: December 2026 (development builds available)
 
-A stable server distribution, fits on a 700 MB CD. It aims to be as reliable as Ubuntu and Debian, 
-with her leaving a way out of the Arch moment. Customized where possible, while maintaining its server identity.
+A stable server distribution, fits on a 700 MB CD. Designed for dependable server use,  
+with a way out when the Arch moment hits. Customized where possible, while maintaining its server identity.
 
 <sub><sup><i>They say that my deployments run on this version. Will your server harness it?</i></sup></sub>
 
