@@ -32,7 +32,7 @@ with her leaving a way out of the Arch moment. Customized where possible, while 
 <sub><sup><i>They say that my deployments run on this version. Will your server harness it?</i></sup></sub>
 
 ### celOS Desktop
-Release date: soon:tm:
+Release date: soon™
 
 A lean desktop distribution bearing her theme, allowing your crappy computer to thrive once again.
 No bloat, just straight minimalism. It contains user friendly "get me out of this" solutions. 
