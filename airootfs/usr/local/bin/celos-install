@@ -26,8 +26,8 @@ die() {
 require_commands() {
     local command
     for command in \
-        awk blkid blockdev chroot chmod chown cp cryptsetup find getent grep groupadd id install \
-        lsblk ln mkdir mkfs.ext4 mkfs.fat mkinitcpio mount mountpoint mktemp pacman pacman-key \
+        awk blkid blockdev btrfs chroot chmod chown cp cryptsetup find getent grep groupadd id install \
+        lsblk ln mkdir mkfs.btrfs mkfs.ext4 mkfs.fat mkinitcpio mount mountpoint mktemp pacman pacman-key \
         passwd readlink rm rsync sgdisk sed sha256sum sleep ssh-keygen sshd sync systemctl \
         systemd-machine-id-setup grub-install grub-mkconfig udevadm umount useradd visudo; do
         command -v "${command}" >/dev/null 2>&1 || die "required command not found: ${command}"
@@ -140,7 +140,7 @@ locate_iso_kernel() {
 }
 
 print_plan() {
-    local disk=$1 firmware=$2 encrypted=$3
+    local disk=$1 firmware=$2 filesystem=$3 encrypted=$4
     show_disk "${disk}"
     printf '\nPlanned installation:\n'
     printf '  Firmware mode: %s\n' "${firmware^^}"
@@ -149,17 +149,26 @@ print_plan() {
     else
         printf '  GPT: 2 MiB BIOS boot partition, 1 GiB ext4 /boot, remaining space for root.\n'
     fi
-    if [[ "${encrypted}" == yes ]]; then
-        printf '  Root: LUKS2 encrypted, with ext4 inside the encrypted container.\n'
-        printf '  Boot warning: you must enter the LUKS passphrase at the physical or virtual console on every boot.\n'
+    if [[ "${filesystem}" == btrfs ]]; then
+        if [[ "${encrypted}" == yes ]]; then
+            printf '  Root: LUKS2 encrypted Btrfs with @ and @snapshots subvolumes.\n'
+        else
+            printf '  Root: Btrfs with @ and @snapshots subvolumes.\n'
+        fi
+        printf '  Pacman upgrades create recovery snapshots with matching kernel/initramfs copies for GRUB.\n'
+    elif [[ "${encrypted}" == yes ]]; then
+        printf '  Root: LUKS2 encrypted ext4.\n'
     else
-        printf '  Root: unencrypted ext4.\n'
+        printf '  Root: ext4.\n'
+    fi
+    if [[ "${encrypted}" == yes ]]; then
+        printf '  Boot warning: you must enter the LUKS passphrase at the physical or virtual console on every boot.\n'
     fi
     printf '  All existing data and partitions on %s will be erased if this plan is applied.\n' "${disk}"
 }
 
 plan_install() {
-    local disk firmware encrypted answer model size serial snapshot kernel_source temporary_plan
+    local disk firmware filesystem encrypted answer model size serial snapshot kernel_source temporary_plan
 
     list_disks_and_select
     disk="${SELECTED_DISK}"
@@ -167,6 +176,12 @@ plan_install() {
     kernel_source="$(locate_iso_kernel)" || die 'the live ISO kernel could not be found; no disk will be changed.'
 
     printf '\nFirmware detected: %s\n' "${firmware^^}"
+    read -r -p 'Use Btrfs root snapshots for package-update recovery? [y/N]: ' answer
+    case "${answer,,}" in
+        y|yes) filesystem=btrfs ;;
+        ''|n|no) filesystem=ext4 ;;
+        *) die 'answer yes or no.' ;;
+    esac
     read -r -p 'Encrypt the root filesystem with LUKS2? [y/N]: ' answer
     case "${answer,,}" in
         y|yes) encrypted=yes ;;
@@ -174,7 +189,7 @@ plan_install() {
         *) die 'answer yes or no.' ;;
     esac
 
-    print_plan "${disk}" "${firmware}" "${encrypted}"
+    print_plan "${disk}" "${firmware}" "${filesystem}" "${encrypted}"
     model="$(get_disk_model "${disk}")"
     size="$(get_disk_size "${disk}")"
     serial="$(get_disk_serial "${disk}")"
@@ -183,7 +198,7 @@ plan_install() {
     mkdir -p -- "${PLAN_DIR}"
     chmod 0700 "${PLAN_DIR}"
     temporary_plan="$(mktemp "${PLAN_DIR}/plan.XXXXXXXX")"
-    printf '%s\n' "${disk}" "${firmware}" "${encrypted}" "${model}" "${size}" "${serial}" "${snapshot}" >"${temporary_plan}"
+    printf '%s\n' "${disk}" "${firmware}" "${filesystem}" "${encrypted}" "${model}" "${size}" "${serial}" "${snapshot}" >"${temporary_plan}"
     chmod 0600 "${temporary_plan}"
     mv -f -- "${temporary_plan}" "${PLAN_FILE}"
     printf '\nRead-only plan saved to %s. No disk contents were changed.\n' "${PLAN_FILE}"
@@ -197,18 +212,20 @@ load_plan() {
     local -a fields=()
     [[ -f "${PLAN_FILE}" ]] || die 'no saved plan; run "celos-install plan" first.'
     mapfile -t fields <"${PLAN_FILE}"
-    ((${#fields[@]} == 7)) || die 'the saved plan is malformed; create a new plan.'
+    ((${#fields[@]} == 8)) || die 'the saved plan is malformed; create a new plan.'
 
     PLAN_DISK=${fields[0]}
     PLAN_FIRMWARE=${fields[1]}
-    PLAN_ENCRYPTED=${fields[2]}
-    PLAN_MODEL=${fields[3]}
-    PLAN_SIZE=${fields[4]}
-    PLAN_SERIAL=${fields[5]}
-    PLAN_SNAPSHOT=${fields[6]}
+    PLAN_FILESYSTEM=${fields[2]}
+    PLAN_ENCRYPTED=${fields[3]}
+    PLAN_MODEL=${fields[4]}
+    PLAN_SIZE=${fields[5]}
+    PLAN_SERIAL=${fields[6]}
+    PLAN_SNAPSHOT=${fields[7]}
 
     [[ "${PLAN_DISK}" =~ ^/dev/[A-Za-z0-9._/-]+$ ]] || die 'invalid device path in the saved plan.'
     [[ "${PLAN_FIRMWARE}" == uefi || "${PLAN_FIRMWARE}" == bios ]] || die 'invalid firmware mode in the saved plan.'
+    [[ "${PLAN_FILESYSTEM}" == ext4 || "${PLAN_FILESYSTEM}" == btrfs ]] || die 'invalid root filesystem in the saved plan.'
     [[ "${PLAN_ENCRYPTED}" == yes || "${PLAN_ENCRYPTED}" == no ]] || die 'invalid encryption setting in the saved plan.'
     [[ -b "${PLAN_DISK}" ]] || die 'the planned disk is no longer present.'
     [[ "$(readlink -f -- "${PLAN_DISK}")" == "${PLAN_DISK}" ]] || die 'the planned disk path changed; create a new plan.'
@@ -297,6 +314,7 @@ cleanup_mounts() {
     for mountpoint in "${TARGET_ROOT}/sys" "${TARGET_ROOT}/proc" "${TARGET_ROOT}/dev"; do
         mountpoint -q "${mountpoint}" && umount -R "${mountpoint}"
     done
+    mountpoint -q "${TARGET_ROOT}/.snapshots" && umount "${TARGET_ROOT}/.snapshots"
     mountpoint -q "${TARGET_ROOT}/boot" && umount "${TARGET_ROOT}/boot"
     mountpoint -q "${TARGET_ROOT}" && umount "${TARGET_ROOT}"
     if [[ "${LUKS_OPEN:-no}" == yes ]]; then
@@ -343,8 +361,8 @@ copy_live_root() {
 }
 
 configure_target() {
-    local target=$1 disk=$2 firmware=$3 encrypted=$4 root_device=$5 root_partition=$6 boot_partition=$7
-    local username=$8 hostname=$9 ssh_key=${10} root_uuid luks_uuid boot_uuid grub_cmdline
+    local target=$1 disk=$2 firmware=$3 filesystem=$4 encrypted=$5 root_device=$6 root_partition=$7 boot_partition=$8
+    local username=$9 hostname=${10} ssh_key=${11} root_uuid luks_uuid boot_uuid grub_cmdline
     local uid gid sudoers sshd_conf sshd_effective setting theme_source
 
     root_uuid="$(blkid -s UUID -o value "${root_device}")"
@@ -352,7 +370,12 @@ configure_target() {
     [[ -n "${root_uuid}" && -n "${boot_uuid}" ]] || die 'could not read filesystem UUIDs.'
 
     {
-        printf 'UUID=%s / ext4 defaults,noatime 0 1\n' "${root_uuid}"
+        if [[ "${filesystem}" == btrfs ]]; then
+            printf 'UUID=%s / btrfs defaults,noatime 0 0\n' "${root_uuid}"
+            printf 'UUID=%s /.snapshots btrfs defaults,noatime,subvol=@snapshots 0 0\n' "${root_uuid}"
+        else
+            printf 'UUID=%s / ext4 defaults,noatime 0 1\n' "${root_uuid}"
+        fi
         if [[ "${firmware}" == uefi ]]; then
             printf 'UUID=%s /boot vfat umask=0077 0 2\n' "${boot_uuid}"
         else
@@ -424,6 +447,7 @@ EOF
     printf '%%wheel ALL=(ALL:ALL) ALL\n' >"${sudoers}"
     chmod 0440 "${sudoers}"
 
+    luks_uuid=''
     if [[ "${encrypted}" == yes ]]; then
         luks_uuid="$(blkid -s UUID -o value "${root_partition}")"
         [[ -n "${luks_uuid}" ]] || die 'could not read the LUKS UUID.'
@@ -436,6 +460,28 @@ EOF
         rm -f -- "${target}/etc/mkinitcpio.conf.d/celos-encryption.conf"
         grub_cmdline=''
     fi
+
+    if [[ "${filesystem}" == btrfs ]]; then
+        mkdir -p -- "${target}/etc/mkinitcpio.conf.d" "${target}/etc/celos"
+        printf 'MODULES=(btrfs)\n' >"${target}/etc/mkinitcpio.conf.d/celos-btrfs.conf"
+        cat >"${target}/etc/celos/btrfs-snapshots.conf" <<EOF
+CELOS_BTRFS_UUID=${root_uuid}
+CELOS_BOOT_UUID=${boot_uuid}
+CELOS_LUKS_UUID=${luks_uuid}
+CELOS_LUKS_NAME=${LUKS_NAME}
+EOF
+        chmod 0644 "${target}/etc/celos/btrfs-snapshots.conf"
+    else
+        rm -f -- \
+            "${target}/etc/mkinitcpio.conf.d/celos-btrfs.conf" \
+            "${target}/etc/celos/btrfs-snapshots.conf" \
+            "${target}/etc/pacman.d/hooks/70-celos-btrfs-snapshot.hook" \
+            "${target}/etc/grub.d/41_celos-btrfs-snapshots" \
+            "${target}/usr/local/bin/celos-snapshot-create" \
+            "${target}/usr/local/bin/celos-rollback"
+        rmdir --ignore-fail-on-non-empty "${target}/etc/celos" 2>/dev/null || true
+        rmdir --ignore-fail-on-non-empty "${target}/etc/pacman.d/hooks" 2>/dev/null || true
+    fi
     [[ -f "${target}/etc/default/grub" ]] || die 'the installed GRUB defaults file is missing.'
     if grep -q '^GRUB_DISTRIBUTOR=' "${target}/etc/default/grub"; then
         sed -i 's|^GRUB_DISTRIBUTOR=.*$|GRUB_DISTRIBUTOR="celOS Server"|' "${target}/etc/default/grub"
@@ -446,6 +492,11 @@ EOF
         sed -i "s|^GRUB_CMDLINE_LINUX=.*$|GRUB_CMDLINE_LINUX=\"${grub_cmdline}\"|" "${target}/etc/default/grub"
     else
         printf 'GRUB_CMDLINE_LINUX="%s"\n' "${grub_cmdline}" >>"${target}/etc/default/grub"
+    fi
+    if grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=' "${target}/etc/default/grub"; then
+        sed -i 's|^GRUB_CMDLINE_LINUX_DEFAULT=.*$|GRUB_CMDLINE_LINUX_DEFAULT="console=tty0 console=ttyS0,115200"|' "${target}/etc/default/grub"
+    else
+        printf 'GRUB_CMDLINE_LINUX_DEFAULT="console=tty0 console=ttyS0,115200"\n' >>"${target}/etc/default/grub"
     fi
     if grep -q '^GRUB_THEME=' "${target}/etc/default/grub"; then
         sed -i 's|^GRUB_THEME=.*$|GRUB_THEME="/boot/grub/themes/celos/theme.txt"|' "${target}/etc/default/grub"
@@ -494,6 +545,9 @@ EOF
     local -a remove_packages=(mkinitcpio-archiso rsync gptfdisk dosfstools)
     local -a installed_remove_packages=()
     local package
+    if [[ "${filesystem}" == ext4 ]]; then
+        remove_packages+=(btrfs-progs)
+    fi
     for package in "${remove_packages[@]}"; do
         if chroot "${target}" pacman -Qq "${package}" >/dev/null 2>&1; then
             installed_remove_packages+=("${package}")
@@ -519,13 +573,14 @@ EOF
 
 apply_plan() {
     local current_snapshot hostname username ssh_key='' answer confirmation kernel_source
-    local firmware encrypted disk model size serial
-    local root_partition boot_partition bios_partition root_device
+    local firmware filesystem encrypted disk model size serial
+    local root_partition boot_partition bios_partition root_device root_subvolume_id
     local target=${TARGET_ROOT}
 
     load_plan
     disk=${PLAN_DISK}
     firmware=${PLAN_FIRMWARE}
+    filesystem=${PLAN_FILESYSTEM}
     encrypted=${PLAN_ENCRYPTED}
     model=${PLAN_MODEL}
     size=${PLAN_SIZE}
@@ -536,7 +591,7 @@ apply_plan() {
     [[ -x /usr/bin/grub-install && -x /usr/bin/grub-mkconfig ]] || die 'GRUB installation tools are missing.'
 
     show_disk "${disk}"
-    printf '\nSaved plan: %s, %s, LUKS2: %s\n' "${firmware^^}" "${size}" "${encrypted}"
+    printf '\nSaved plan: %s, %s, root filesystem: %s, LUKS2: %s\n' "${firmware^^}" "${size}" "${filesystem}" "${encrypted}"
     if [[ "${encrypted}" == yes ]]; then
         printf 'The root filesystem will be encrypted. A console passphrase is required at every boot.\n'
     fi
@@ -551,7 +606,7 @@ apply_plan() {
         printf '%s\n' "${ssh_key}" | ssh-keygen -lf /dev/stdin >/dev/null 2>&1 || die 'the supplied SSH public key is invalid.'
     fi
 
-    print_plan "${disk}" "${firmware}" "${encrypted}"
+    print_plan "${disk}" "${firmware}" "${filesystem}" "${encrypted}"
     printf '\nAdmin user: %s\nHostname: %s\nSSH public key: %s\n' \
         "${username}" "${hostname}" "$([[ -n "${ssh_key}" ]] && printf supplied || printf none)"
     printf '\nThe disk will be erased only after you type the exact confirmation below.\n'
@@ -594,15 +649,28 @@ apply_plan() {
         LUKS_OPEN=yes
         root_device="/dev/mapper/${LUKS_NAME}"
     fi
-    mkfs.ext4 -F -m 1 -L CELOS_ROOT "${root_device}"
-
-    mount "${root_device}" "${target}"
+    if [[ "${filesystem}" == btrfs ]]; then
+        mkfs.btrfs -f -L CELOS_ROOT "${root_device}"
+        mount -o subvolid=5 "${root_device}" "${target}"
+        btrfs subvolume create "${target}/@"
+        btrfs subvolume create "${target}/@snapshots"
+        root_subvolume_id="$(btrfs subvolume show "${target}/@" | awk '/^[[:space:]]*Subvolume ID:/ { print $3; exit }')"
+        [[ "${root_subvolume_id}" =~ ^[0-9]+$ ]] || die 'could not identify the Btrfs root subvolume.'
+        btrfs subvolume set-default "${root_subvolume_id}" "${target}"
+        umount "${target}"
+        mount -o subvol=@ "${root_device}" "${target}"
+        mkdir -p -- "${target}/.snapshots"
+        mount -o subvol=@snapshots "${root_device}" "${target}/.snapshots"
+    else
+        mkfs.ext4 -F -m 1 -L CELOS_ROOT "${root_device}"
+        mount "${root_device}" "${target}"
+    fi
     mkdir -p -- "${target}/boot"
     mount "${boot_partition}" "${target}/boot"
     printf '\nCopying the live root filesystem to the selected disk...\n'
     copy_live_root "${target}" "${kernel_source}"
     sync_target_mounts "${target}"
-    configure_target "${target}" "${disk}" "${firmware}" "${encrypted}" \
+    configure_target "${target}" "${disk}" "${firmware}" "${filesystem}" "${encrypted}" \
         "${root_device}" "${root_partition}" "${boot_partition}" "${username}" "${hostname}" "${ssh_key}"
 
     cleanup_mounts

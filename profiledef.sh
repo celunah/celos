@@ -18,4 +18,7 @@ file_permissions=(
   ["/root/.ssh"]="0:0:700"
   ["/root/.ssh/authorized_keys"]="0:0:600"
   ["/usr/local/bin/celos-install"]="0:0:755"
+  ["/usr/local/bin/celos-snapshot-create"]="0:0:755"
+  ["/usr/local/bin/celos-rollback"]="0:0:755"
+  ["/etc/grub.d/41_celos-btrfs-snapshots"]="0:0:755"
 )

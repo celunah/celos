@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = *
+
+[Action]
+Description = Creating a celOS Btrfs pre-update recovery snapshot...
+When = PreTransaction
+Exec = /usr/local/bin/celos-snapshot-create
+NeedsTargets
+AbortOnFail

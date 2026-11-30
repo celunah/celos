@@ -61,6 +61,7 @@ xz
 cryptsetup
 dosfstools
 e2fsprogs
+btrfs-progs
 efibootmgr
 gptfdisk
 grub
