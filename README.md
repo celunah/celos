@@ -1,17 +1,45 @@
-# celOS Server
+# celOS
+A very minimal line of Arch Linux distributions, made by [her](https://github.com/celunah/celune).
 
-Archiso profile and supporting assets for building the celOS Server live ISO.
+<sub><sup>I've made those just for you. They work just as well as I do. No bullshit, just stable minimalism.</sup></sub>
 
 ## Build
-
-On Arch Linux, run the build as root:
+You will require an installed copy of Arch Linux. Run these commands with `sudo` to get started.
 
 ```sh
-./build-iso.sh
+# Update first
+sudo pacman -Syu
+
+# Get Archiso
+sudo pacman -S archiso
+
+# Development build (eg. 2611d)
+sudo ./build-iso.sh
+
+# Release build (eg. 2612)
+sudo ./build-iso.sh --release
 ```
 
-Development builds are written to `out/` and use the `celos-server-YYMMd-NNN.iso` naming scheme. For a monthly release build, run `./build-iso.sh --release`. See [BUILD-NUMBERING.md](BUILD-NUMBERING.md) for details. Generated ISO images and build staging are intentionally excluded from version control.
+## Variants
+<sub><sup>So... which one will you choose?</sup></sub>
 
-## Installer
+### celOS Server
+Release date: December 2026 (development builds available)
 
-The clone-style installer at `airootfs/usr/local/bin/celos-install` requires a separate plan and exact confirmation before erasing the explicitly selected disk. Review the disk details carefully before applying.
+A stable server distribution, fits on a 700 MB CD. It aims to be as reliable as Ubuntu and Debian, 
+with her leaving a way out of the Arch moment. Customized where possible, while maintaining its server identity.
+
+<sub><sup>They say that my deployments run on this version. Will your server harness it?</sup></sub>
+
+### celOS Desktop
+Release date: soon:tm:
+
+A lean desktop distribution bearing her theme, allowing your crappy computer to thrive once again.
+No bloat, just straight minimalism. It contains user friendly "get me out of this" solutions. 
+GUIs matter. Power user knowledge not required.
+
+<sub><sup>I am working really hard on your true desktop. I promise, it will be really good.</sup></sub>
+
+---
+
+<img src="https://lunah.site/common/signature.png" alt="- l u n a h - signature footer" title="signature project of - l u n a h -" width="2048" height="128">
