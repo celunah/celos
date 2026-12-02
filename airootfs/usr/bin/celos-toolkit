@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+readonly MODULE_DIR=/usr/lib/celos-toolkit
+
+usage() {
+    printf 'Usage:\n'
+    if [[ -x "${MODULE_DIR}/installer.sh" ]]; then
+        printf '  celos-toolkit installer plan|install\n'
+    fi
+    if [[ -x "${MODULE_DIR}/snapshot-create.sh" ]]; then
+        printf '  celos-toolkit snapshot create\n'
+    fi
+    if [[ -x "${MODULE_DIR}/rollback.sh" ]]; then
+        printf '  celos-toolkit rollback commit\n'
+    fi
+    printf '\nRun a command with --help for its usage.\n'
+}
+
+fail() {
+    printf 'celos-toolkit: %s\n' "$*" >&2
+    exit 2
+}
+
+invoked_as=${0##*/}
+case "${invoked_as}" in
+    celos-install)
+        module=installer
+        ;;
+    celos-rollback)
+        module=rollback
+        ;;
+    celos-snapshot-create)
+        module=snapshot-create
+        ;;
+    41_celos-btrfs-snapshots)
+        module=grub-snapshots
+        ;;
+    celos-toolkit)
+        case "${1:-}" in
+            -h|--help|help)
+                usage
+                exit 0
+                ;;
+            installer|rollback)
+                module=$1
+                shift
+                ;;
+            snapshot)
+                shift
+                case "${1:-}" in
+                    create)
+                        module=snapshot-create
+                        shift
+                        (($# == 0)) || fail 'snapshot create takes no arguments.'
+                        ;;
+                    -h|--help|help)
+                        usage
+                        exit 0
+                        ;;
+                    *)
+                        fail 'snapshot requires the create subcommand.'
+                        ;;
+                esac
+                ;;
+            *)
+                usage >&2
+                exit 2
+                ;;
+        esac
+        ;;
+    *)
+        fail "unrecognized invocation name: ${invoked_as}"
+        ;;
+esac
+
+module_path="${MODULE_DIR}/${module}.sh"
+[[ -x "${module_path}" ]] || fail "the ${module} command is not installed on this system."
+exec "${module_path}" "$@"

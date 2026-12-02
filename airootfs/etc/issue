@@ -1,4 +1,4 @@
 celOS Server @CELOS_BUILD_ID@
 
-To install celOS Server, run `celos-install plan`, then `celos-install install`
+To install celOS Server, run `celos-toolkit installer plan`, then `celos-toolkit installer install`
 This system allows SSH access. Set up an SSH key to connect to it.

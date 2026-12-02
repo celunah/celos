@@ -6,6 +6,6 @@ Target = *
 [Action]
 Description = Creating a celOS Btrfs pre-update recovery snapshot...
 When = PreTransaction
-Exec = /usr/local/bin/celos-snapshot-create
+Exec = /usr/bin/celos-toolkit snapshot create
 NeedsTargets
 AbortOnFail
