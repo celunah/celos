@@ -405,12 +405,24 @@ configure_target() {
         "${target}/etc/systemd/system/getty@tty1.service.d/autologin.conf" \
         "${target}/etc/systemd/system-generators/systemd-gpt-auto-generator" \
         "${target}/etc/systemd/system/multi-user.target.wants/sshd.service" \
+        "${target}/etc/systemd/system/multi-user.target.wants/systemd-networkd.service" \
+        "${target}/etc/systemd/system/sockets.target.wants/systemd-networkd.socket" \
+        "${target}/etc/systemd/system/network-online.target.wants/systemd-networkd-wait-online.service" \
+        "${target}/etc/systemd/system/dbus-org.freedesktop.network1.service" \
+        "${target}/etc/systemd/network/20-ethernet.network" \
+        "${target}/etc/systemd/networkd.conf.d/ipv6-privacy-extensions.conf" \
+        "${target}/etc/systemd/system/systemd-networkd-wait-online.service.d/wait-for-only-one-interface.conf" \
         "${target}/root/.ssh/authorized_keys" \
         "${target}/usr/local/bin/celos-install" \
         "${target}/var/lib/systemd/random-seed"
     rmdir --ignore-fail-on-non-empty \
         "${target}/etc/systemd/system/getty@tty1.service.d" \
-        "${target}/etc/systemd/system-generators" 2>/dev/null || true
+        "${target}/etc/systemd/system-generators" \
+        "${target}/etc/systemd/system/network-online.target.wants" \
+        "${target}/etc/systemd/system/sockets.target.wants" \
+        "${target}/etc/systemd/system/systemd-networkd-wait-online.service.d" \
+        "${target}/etc/systemd/network" \
+        "${target}/etc/systemd/networkd.conf.d" 2>/dev/null || true
     find "${target}/var/log" -mindepth 1 -delete 2>/dev/null || true
     find "${target}/var/tmp" -mindepth 1 -delete 2>/dev/null || true
     find "${target}/var/lib/systemd/network" -mindepth 1 -delete 2>/dev/null || true
@@ -564,7 +576,7 @@ EOF
 
     chroot "${target}" pacman-key --init
     chroot "${target}" pacman-key --populate archlinux
-    systemctl --root="${target}" enable systemd-networkd.service systemd-resolved.service
+    systemctl --root="${target}" enable NetworkManager.service systemd-resolved.service
 
     chroot "${target}" mkinitcpio -P
     if [[ "${firmware}" == uefi ]]; then

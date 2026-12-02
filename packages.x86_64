@@ -36,6 +36,7 @@ tar
 util-linux
 
 # Networking and hardware diagnostics
+networkmanager
 iproute2
 iputils
 pciutils
