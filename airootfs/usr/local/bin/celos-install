@@ -429,7 +429,7 @@ configure_target() {
     find "${target}/var/lib/systemd/rfkill" -mindepth 1 -delete 2>/dev/null || true
 
     printf '%s\n' "${hostname}" >"${target}/etc/hostname"
-    printf 'celOS Server\n' >"${target}/etc/issue"
+    install -D -m 0644 -- /etc/issue "${target}/etc/issue"
     cat >"${target}/etc/hosts" <<EOF
 127.0.0.1 localhost
 127.0.1.1 ${hostname}

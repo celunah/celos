@@ -1,4 +1,4 @@
-celOS Server 2611d
+celOS Server @CELOS_BUILD_ID@
 
 To install celOS Server, run `celos-install plan`, then `celos-install install`
 This system allows SSH access. Set up an SSH key to connect to it.

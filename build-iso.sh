@@ -62,6 +62,11 @@ arch="${arch:-$(uname -m)}"
 iso_uuid="$(date --utc --date="@${SOURCE_DATE_EPOCH}" +%Y-%m-%d-%H-%M-%S-00)"
 iso_modification_date="$(date --utc --date="@${SOURCE_DATE_EPOCH}" +%Y%m%d%H%M%S00)"
 build_month="$(date --date="@${SOURCE_DATE_EPOCH}" +%y%m)"
+if [[ "${build_mode}" == release ]]; then
+    issue_build_id="${build_month}"
+else
+    issue_build_id="${build_month}d"
+fi
 archiso_image_name="${iso_name}-${iso_version}-${arch}.iso"
 counter_file="${profile_dir}/build-number"
 
@@ -120,6 +125,7 @@ fi
 
 archiso_output_dir="$(mktemp -d "${output_dir}/.archiso-output.XXXXXXXX")"
 work_dir="$(mktemp -d "${TMPDIR:-${profile_dir}}/.archiso-grub.XXXXXXXX")"
+profile_stage_dir="$(mktemp -d "${TMPDIR:-${profile_dir}}/.archiso-profile.XXXXXXXX")"
 temporary_iso="${output_dir}/.${image_name%.iso}.grub.$$.iso"
 counter_tmp=''
 cleanup() {
@@ -127,14 +133,37 @@ cleanup() {
     if [[ -n "${counter_tmp}" ]]; then
         rm -f -- "${counter_tmp}"
     fi
-    rm -rf -- "${work_dir}" "${archiso_output_dir}"
+    rm -rf -- "${work_dir}" "${archiso_output_dir}" "${profile_stage_dir}"
 }
 trap cleanup EXIT
+
+# Stage a profile copy so the build label can be injected without modifying
+# the user's source tree or any generated output directories.
+for profile_entry in "${profile_dir}"/* "${profile_dir}"/.[!.]* "${profile_dir}"/..?*; do
+    [[ -e "${profile_entry}" || -L "${profile_entry}" ]] || continue
+    entry_name=${profile_entry##*/}
+    case "${entry_name}" in
+        .git|.build-iso.lock|.archiso-*|out|out-*) continue ;;
+    esac
+    cp -a -- "${profile_entry}" "${profile_stage_dir}/"
+done
+
+issue_file="${profile_stage_dir}/airootfs/etc/issue"
+if [[ ! -f "${issue_file}" ]] || ! grep -qF '@CELOS_BUILD_ID@' "${issue_file}"; then
+    printf 'The /etc/issue build ID placeholder is missing from the profile.\n' >&2
+    exit 1
+fi
+sed -i "s|@CELOS_BUILD_ID@|${issue_build_id}|g" "${issue_file}"
+if grep -qF '@CELOS_BUILD_ID@' "${issue_file}"; then
+    printf 'Could not set the /etc/issue build ID to %s.\n' "${issue_build_id}" >&2
+    exit 1
+fi
+printf 'Using celOS build ID %s in /etc/issue.\n' "${issue_build_id}"
 
 # This archiso release provides UEFI GRUB but no BIOS GRUB bootmode. Build
 # archiso's GRUB-enabled tree first, then let grub-mkrescue add BIOS GRUB and
 # regenerate the UEFI boot image without introducing Syslinux.
-mkarchiso -v -w "${work_dir}" -o "${archiso_output_dir}" "${profile_dir}"
+mkarchiso -v -w "${work_dir}" -o "${archiso_output_dir}" "${profile_stage_dir}"
 archiso_image_path="${archiso_output_dir}/${archiso_image_name}"
 [[ -f "${archiso_image_path}" ]] || {
     printf 'mkarchiso did not produce the expected image: %s\n' "${archiso_image_path}" >&2
